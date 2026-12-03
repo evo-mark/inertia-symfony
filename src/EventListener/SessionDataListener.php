@@ -2,7 +2,7 @@
 
 namespace EvoMark\InertiaSymfonyBundle\EventListener;
 
-use EvoMark\InertiaSymfonyBundle\Config\InertiaConfig;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use EvoMark\InertiaSymfonyBundle\Support\Header;
 use EvoMark\InertiaSymfonyBundle\Support\RequestHelper;
 use EvoMark\InertiaSymfonyBundle\Support\SessionKey;
@@ -23,9 +23,10 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 final class SessionDataListener
 {
     /**
-     * @param InertiaConfig $config decides whether previous URLs are stored
+     * @param InertiaHandlers $handlers provide the request's handler, whose config
+     *                                  decides whether previous URLs are stored
      */
-    public function __construct(private InertiaConfig $config)
+    public function __construct(private InertiaHandlers $handlers)
     {
     }
 
@@ -54,7 +55,7 @@ final class SessionDataListener
     private function shouldStoreCurrentUrl(Request $request, Response $response): bool
     {
         if (
-            !$this->config->shouldStorePreviousUrl()
+            !$this->handlers->forRequest($request)->config->shouldStorePreviousUrl()
             || !$request->headers->has(Header::INERTIA)
             || !$request->hasSession()
             || !$request->isMethod('GET')

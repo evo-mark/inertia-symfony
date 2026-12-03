@@ -3,7 +3,7 @@
 namespace EvoMark\InertiaSymfonyBundle\EventListener;
 
 use EvoMark\InertiaSymfonyBundle\Attribute\EncryptHistory;
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use Symfony\Component\HttpKernel\Event\ControllerEvent;
 
 /**
@@ -21,9 +21,9 @@ final class EncryptHistoryListener
     public const string ROUTE_DEFAULT = '_encrypt_history';
 
     /**
-     * @param InertiaInterface $inertia receives the encryption setting for the request
+     * @param InertiaHandlers $handlers provide the request's handler, which receives the encryption setting
      */
-    public function __construct(private InertiaInterface $inertia)
+    public function __construct(private InertiaHandlers $handlers)
     {
     }
 
@@ -36,10 +36,12 @@ final class EncryptHistoryListener
             return;
         }
 
-        $routeDefault = $event->getRequest()->attributes->get(self::ROUTE_DEFAULT);
+        $request = $event->getRequest();
+        $inertia = $this->handlers->forRequest($request)->inertia;
+        $routeDefault = $request->attributes->get(self::ROUTE_DEFAULT);
 
         if (null !== $routeDefault) {
-            $this->inertia->encryptHistory(filter_var($routeDefault, \FILTER_VALIDATE_BOOL));
+            $inertia->encryptHistory(filter_var($routeDefault, \FILTER_VALIDATE_BOOL));
 
             return;
         }
@@ -48,7 +50,7 @@ final class EncryptHistoryListener
         $attributes = $event->getAttributes(EncryptHistory::class);
 
         if ([] !== $attributes) {
-            $this->inertia->encryptHistory(end($attributes)->encrypt);
+            $inertia->encryptHistory(end($attributes)->encrypt);
         }
     }
 }

@@ -75,9 +75,28 @@ Default `false`. Remembers each visit's URL and route in the session, which
 
 Default `false`. Sends integers beyond JavaScript's safe range as strings.
 
+### `csrf`
+
+See [CSRF protection](/guide/csrf). Requires `symfony/security-csrf`.
+
+| Option | Default | |
+| --- | --- | --- |
+| `enabled` | `false` | Send the token in a cookie and check it on unsafe requests. `csrf: true` is short for this. |
+| `token_id` | `inertia` | The CSRF token ID. |
+| `cookie_name` | `XSRF-TOKEN` | The cookie the Inertia client reads the token from. |
+| `header_name` | `X-XSRF-TOKEN` | The header the Inertia client sends it back in. |
+| `field_name` | `_token` | The body field checked when the header is missing. `null` for none. |
+| `except` | `[]` | Path regexes excluded from the check and the cookie. |
+
 ## Commands
 
 | Command | |
 | --- | --- |
 | `inertia:view` | Create the root Twig template. `--force` overwrites it. |
 | `inertia:subscriber [name]` | Create an event listener for [shared props](/guide/props#shared-props). `--force` overwrites it. |
+
+### `handlers`
+
+Default `{}`. Additional Inertia apps by name, each taking every option above
+except `devtools`. Routes pick one with the `_inertia` default. See
+[Multiple Inertia apps](/guide/handlers).

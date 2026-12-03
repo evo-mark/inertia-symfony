@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace EvoMark\InertiaSymfonyBundle\Twig;
 
-use EvoMark\InertiaSymfonyBundle\Config\InertiaConfig;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use EvoMark\InertiaSymfonyBundle\Ssr\Response;
-use EvoMark\InertiaSymfonyBundle\Ssr\SsrState;
 use Twig\Extension\AbstractExtension;
 use Twig\Markup;
 use Twig\TwigFunction;
@@ -17,13 +16,12 @@ use Twig\TwigFunction;
 class InertiaExtension extends AbstractExtension
 {
     /**
-     * @param InertiaConfig $config   decides whether SSR is on
-     * @param SsrState      $ssrState renders the page on the SSR server, once per request
+     * @param InertiaHandlers $handlers provide the request's handler, whose config decides
+     *                                  whether SSR is on and whose SSR state renders the
+     *                                  page on the SSR server, once per request
      */
-    public function __construct(
-        private InertiaConfig $config,
-        private SsrState $ssrState,
-    ) {
+    public function __construct(private InertiaHandlers $handlers)
+    {
     }
 
     /**
@@ -76,10 +74,12 @@ class InertiaExtension extends AbstractExtension
      */
     private function render(array $page): ?Response
     {
-        if (!$this->config->isSsr()) {
+        $handler = $this->handlers->forRequest();
+
+        if (!$handler->config->isSsr()) {
             return null;
         }
 
-        return $this->ssrState->setPage($page)->dispatch();
+        return $handler->ssrState->setPage($page)->dispatch();
     }
 }

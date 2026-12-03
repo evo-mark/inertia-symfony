@@ -22,7 +22,9 @@ export default defineConfig({
                     { text: "Props", link: "/guide/props" },
                     { text: "Validation", link: "/guide/validation" },
                     { text: "Error handling", link: "/guide/errors" },
+                    { text: "CSRF protection", link: "/guide/csrf" },
                     { text: "Server-side rendering", link: "/guide/ssr" },
+                    { text: "Multiple Inertia apps", link: "/guide/handlers" },
                 ],
             },
             {

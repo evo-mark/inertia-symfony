@@ -2,8 +2,7 @@
 
 namespace EvoMark\InertiaSymfonyBundle\EventListener;
 
-use EvoMark\InertiaSymfonyBundle\Config\InertiaConfig;
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use EvoMark\InertiaSymfonyBundle\Support\Header;
 use EvoMark\InertiaSymfonyBundle\Support\SessionKey;
 use Symfony\Component\HttpFoundation\Request;
@@ -20,13 +19,12 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 final class ValidationErrorsListener
 {
     /**
-     * @param InertiaInterface $inertia receives the shared `errors` prop
-     * @param InertiaConfig    $config  decides whether every message per field is sent
+     * @param InertiaHandlers $handlers provide the request's handler, which receives the
+     *                                  shared `errors` prop and decides whether every
+     *                                  message per field is sent
      */
-    public function __construct(
-        private InertiaInterface $inertia,
-        private InertiaConfig $config,
-    ) {
+    public function __construct(private InertiaHandlers $handlers)
+    {
     }
 
     /**
@@ -39,8 +37,9 @@ final class ValidationErrorsListener
         }
 
         $request = $event->getRequest();
+        $inertia = $this->handlers->forRequest($request)->inertia;
 
-        $this->inertia->share('errors', $this->inertia->always(fn (): object => $this->resolveValidationErrors($request)));
+        $inertia->share('errors', $inertia->always(fn (): object => $this->resolveValidationErrors($request)));
     }
 
     /**
@@ -59,7 +58,7 @@ final class ValidationErrorsListener
             return (object) [];
         }
 
-        $allErrors = $this->config->withAllErrors();
+        $allErrors = $this->handlers->forRequest($request)->config->withAllErrors();
 
         $bags = array_map(
             static fn (array $bag): object => (object) array_map(

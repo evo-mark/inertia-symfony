@@ -2,7 +2,7 @@
 
 namespace EvoMark\InertiaSymfonyBundle\EventListener;
 
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use EvoMark\InertiaSymfonyBundle\Support\Header;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 
@@ -16,9 +16,9 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 final class EmptyResponseListener
 {
     /**
-     * @param InertiaInterface $inertia builds the redirect back
+     * @param InertiaHandlers $handlers provide the request's handler, which builds the redirect back
      */
-    public function __construct(private InertiaInterface $inertia)
+    public function __construct(private InertiaHandlers $handlers)
     {
     }
 
@@ -39,6 +39,6 @@ final class EmptyResponseListener
             return;
         }
 
-        $event->setResponse($this->inertia->back());
+        $event->setResponse($this->handlers->forRequest($event->getRequest())->inertia->back());
     }
 }

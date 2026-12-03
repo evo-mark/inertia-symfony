@@ -5,7 +5,6 @@ use EvoMark\InertiaSymfonyBundle\Command\MakeSubscriberCommand;
 use EvoMark\InertiaSymfonyBundle\Command\PublishViewCommand;
 use EvoMark\InertiaSymfonyBundle\Command\StartSsrCommand;
 use EvoMark\InertiaSymfonyBundle\Command\StopSsrCommand;
-use EvoMark\InertiaSymfonyBundle\Config\InertiaConfig;
 use EvoMark\InertiaSymfonyBundle\Controller\InertiaController;
 use EvoMark\InertiaSymfonyBundle\EventListener\AssetVersionListener;
 use EvoMark\InertiaSymfonyBundle\EventListener\EmptyResponseListener;
@@ -18,14 +17,6 @@ use EvoMark\InertiaSymfonyBundle\EventListener\SessionDataListener;
 use EvoMark\InertiaSymfonyBundle\EventListener\ValidationErrorsListener;
 use EvoMark\InertiaSymfonyBundle\EventListener\ValidationFailedListener;
 use EvoMark\InertiaSymfonyBundle\EventListener\VaryHeaderListener;
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
-use EvoMark\InertiaSymfonyBundle\Interfaces\SsrGatewayInterface;
-use EvoMark\InertiaSymfonyBundle\Services\Inertia;
-use EvoMark\InertiaSymfonyBundle\Services\PageFinder;
-use EvoMark\InertiaSymfonyBundle\Ssr\BundleDetector;
-use EvoMark\InertiaSymfonyBundle\Ssr\DevServerDetector;
-use EvoMark\InertiaSymfonyBundle\Ssr\HttpGateway;
-use EvoMark\InertiaSymfonyBundle\Ssr\SsrState;
 use EvoMark\InertiaSymfonyBundle\Twig\InertiaExtension;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\HttpKernel\KernelEvents;
@@ -42,59 +33,38 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 return static function (ContainerConfigurator $container): void {
     $services = $container->services();
 
-    // The Inertia service: renders pages and holds shared props for the request.
-    $services->set('evo_mark_inertia_symfony.inertia', Inertia::class)
-        ->args([
-            service('evo_mark_inertia_symfony.config'),
-            service('twig'),
-            service('request_stack'),
-            service('serializer')->nullOnInvalid(),
-            service('logger')->nullOnInvalid(),
-            service('evo_mark_inertia_symfony.page_finder'),
-            service('evo_mark_inertia_symfony.ssr.gateway'),
-        ])
-        ->tag('kernel.reset', ['method' => 'reset']);
-    $services->alias(InertiaInterface::class, 'evo_mark_inertia_symfony.inertia');
-    $services->alias(Inertia::class, 'evo_mark_inertia_symfony.inertia');
+    // Each handler's Inertia, SSR and config services, and the `evo_mark_inertia_symfony.handlers`
+    // registry, are registered by EvoMarkInertiaSymfonyBundle::loadExtension().
+    $handlers = service('evo_mark_inertia_symfony.handlers');
 
-    // Finds frontend page files for `pages.ensure_pages_exist`.
-    $services->set('evo_mark_inertia_symfony.page_finder', PageFinder::class)
-        ->args([service('evo_mark_inertia_symfony.config')]);
-    $services->alias(PageFinder::class, 'evo_mark_inertia_symfony.page_finder');
-
-    // The inertiaHead() and inertiaApp() Twig functions.
+    // The inertiaHead() and inertiaApp() Twig functions, for the request's handler.
     $services->set('evo_mark_inertia_symfony.twig_extension', InertiaExtension::class)
-        ->args([
-            service('evo_mark_inertia_symfony.config'),
-            service('evo_mark_inertia_symfony.ssr.state'),
-        ])
+        ->args([$handlers])
         ->tag('twig.extension');
 
-    // Event listeners, one per concern. Listeners on the same event and priority run
-    // in the order they are defined here.
-    $inertia = service('evo_mark_inertia_symfony.inertia');
-    $config = service('evo_mark_inertia_symfony.config');
+    // Event listeners, one per concern, each acting on the request's handler. Listeners
+    // on the same event and priority run in the order they are defined here.
     $listeners = [
         ['inertia_response', InertiaResponseListener::class, [], KernelEvents::VIEW, 0],
         ['redirect_status', RedirectStatusListener::class, [], KernelEvents::RESPONSE, 0],
         ['vary_header', VaryHeaderListener::class, [], KernelEvents::RESPONSE, 0],
-        ['asset_version', AssetVersionListener::class, [$inertia], KernelEvents::REQUEST, 0],
-        ['session_data', SessionDataListener::class, [$config], KernelEvents::RESPONSE, 0],
-        ['empty_response', EmptyResponseListener::class, [$inertia], KernelEvents::RESPONSE, 8],
+        ['asset_version', AssetVersionListener::class, [$handlers], KernelEvents::REQUEST, 0],
+        ['session_data', SessionDataListener::class, [$handlers], KernelEvents::RESPONSE, 0],
+        ['empty_response', EmptyResponseListener::class, [$handlers], KernelEvents::RESPONSE, 8],
         ['fragment_redirect', FragmentRedirectListener::class, [], KernelEvents::RESPONSE, -8],
-        ['validation_errors', ValidationErrorsListener::class, [$inertia, $config], KernelEvents::REQUEST, 0],
+        ['validation_errors', ValidationErrorsListener::class, [$handlers], KernelEvents::REQUEST, 0],
     ];
 
     // Validation failures from #[MapRequestPayload] / #[MapQueryString] become an
     // Inertia redirect back with errors, when symfony/validator is installed. Runs
     // before the exception is logged (priority 0).
     if (class_exists(ValidationFailedException::class)) {
-        $listeners[] = ['validation_failed', ValidationFailedListener::class, [$inertia], KernelEvents::EXCEPTION, 16];
+        $listeners[] = ['validation_failed', ValidationFailedListener::class, [$handlers], KernelEvents::EXCEPTION, 16];
     }
 
     // Runs after the exception is logged and before Symfony's error page (-128).
-    $listeners[] = ['exception', ExceptionListener::class, [$inertia], KernelEvents::EXCEPTION, -64];
-    $listeners[] = ['encrypt_history', EncryptHistoryListener::class, [$inertia], KernelEvents::CONTROLLER, 0];
+    $listeners[] = ['exception', ExceptionListener::class, [$handlers], KernelEvents::EXCEPTION, -64];
+    $listeners[] = ['encrypt_history', EncryptHistoryListener::class, [$handlers], KernelEvents::CONTROLLER, 0];
 
     foreach ($listeners as [$name, $class, $arguments, $event, $priority]) {
         $services->set('evo_mark_inertia_symfony.listener.'.$name, $class)
@@ -102,39 +72,11 @@ return static function (ContainerConfigurator $container): void {
             ->tag('kernel.event_listener', ['event' => $event, 'method' => '__invoke', 'priority' => $priority]);
     }
 
-    // SSR: the detectors the gateway uses, the gateway, and the rendered page for the
-    // current request (shared by inertiaHead() and inertiaApp()).
-    $services->set('evo_mark_inertia_symfony.ssr.bundle_detector', BundleDetector::class)
-        ->args([service('evo_mark_inertia_symfony.config'), param('kernel.project_dir')]);
-    $services->alias(BundleDetector::class, 'evo_mark_inertia_symfony.ssr.bundle_detector');
-
-    $services->set('evo_mark_inertia_symfony.ssr.dev_server_detector', DevServerDetector::class)
-        ->args([service('evo_mark_inertia_symfony.config')]);
-    $services->alias(DevServerDetector::class, 'evo_mark_inertia_symfony.ssr.dev_server_detector');
-
-    $services->set('evo_mark_inertia_symfony.ssr.gateway', HttpGateway::class)
-        ->args([
-            service('http_client'),
-            service('evo_mark_inertia_symfony.config'),
-            service('request_stack'),
-            service('event_dispatcher'),
-            service('evo_mark_inertia_symfony.ssr.bundle_detector'),
-            service('evo_mark_inertia_symfony.ssr.dev_server_detector'),
-        ])
-        ->tag('kernel.reset', ['method' => 'reset']);
-    $services->alias(SsrGatewayInterface::class, 'evo_mark_inertia_symfony.ssr.gateway');
-    $services->alias(HttpGateway::class, 'evo_mark_inertia_symfony.ssr.gateway');
-
-    $services->set('evo_mark_inertia_symfony.ssr.state', SsrState::class)
-        ->args([service('evo_mark_inertia_symfony.ssr.gateway')])
-        ->tag('kernel.reset', ['method' => 'reset']);
-    $services->alias(SsrState::class, 'evo_mark_inertia_symfony.ssr.state');
-
     // Renders a page straight from a route's defaults, like Symfony's TemplateController.
     // Routes name it by class, so the controller and its class alias are public.
     $services->set('evo_mark_inertia_symfony.controller', InertiaController::class)
         ->public()
-        ->args([service('evo_mark_inertia_symfony.inertia')])
+        ->args([$handlers])
         ->tag('controller.service_arguments');
     $services->alias(InertiaController::class, 'evo_mark_inertia_symfony.controller')->public();
 

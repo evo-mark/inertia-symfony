@@ -2,7 +2,7 @@
 
 namespace EvoMark\InertiaSymfonyBundle\EventListener;
 
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use EvoMark\InertiaSymfonyBundle\Support\Header;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
@@ -23,9 +23,9 @@ use Symfony\Component\Validator\Exception\ValidationFailedException;
 final class ValidationFailedListener
 {
     /**
-     * @param InertiaInterface $inertia stores the errors and builds the redirect back
+     * @param InertiaHandlers $handlers provide the request's handler, which stores the errors and builds the redirect back
      */
-    public function __construct(private InertiaInterface $inertia)
+    public function __construct(private InertiaHandlers $handlers)
     {
     }
 
@@ -42,7 +42,9 @@ final class ValidationFailedListener
             return;
         }
 
-        $event->setResponse($this->inertia->withErrors($failure->getViolations())->back());
+        $inertia = $this->handlers->forRequest($event->getRequest())->inertia;
+
+        $event->setResponse($inertia->withErrors($failure->getViolations())->back());
     }
 
     /**

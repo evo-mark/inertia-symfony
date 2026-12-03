@@ -4,7 +4,7 @@ namespace EvoMark\InertiaSymfonyBundle\EventListener;
 
 use EvoMark\InertiaSymfonyBundle\Http\ExceptionResponse;
 use EvoMark\InertiaSymfonyBundle\Http\Response as InertiaResponse;
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 
@@ -20,9 +20,9 @@ use Symfony\Component\HttpKernel\Event\ExceptionEvent;
 final class ExceptionListener
 {
     /**
-     * @param InertiaInterface $inertia holds the exception handler and renders error pages
+     * @param InertiaHandlers $handlers provide the request's handler, which holds the exception handler and renders error pages
      */
-    public function __construct(private InertiaInterface $inertia)
+    public function __construct(private InertiaHandlers $handlers)
     {
     }
 
@@ -31,14 +31,18 @@ final class ExceptionListener
      */
     public function __invoke(ExceptionEvent $event): void
     {
-        $handler = $this->inertia->getExceptionHandler();
-
-        if (null === $handler || !$event->isMainRequest()) {
+        if (!$event->isMainRequest()) {
             return;
         }
 
         $request = $event->getRequest();
-        $exception = new ExceptionResponse($event->getThrowable(), $request, $this->inertia);
+        $inertia = $this->handlers->forRequest($request)->inertia;
+
+        if (null === $handler = $inertia->getExceptionHandler()) {
+            return;
+        }
+
+        $exception = new ExceptionResponse($event->getThrowable(), $request, $inertia);
 
         $result = $handler($exception);
 

@@ -83,6 +83,7 @@ final class TestKernel extends Kernel
             'http_method_override' => false,
             'handle_all_throwables' => true,
             'php_errors' => ['log' => true],
+            'csrf_protection' => true,
             'session' => [
                 'storage_factory_id' => 'session.storage.factory.mock_file',
             ],
@@ -134,6 +135,20 @@ final class TestKernel extends Kernel
         $routes->add('inertia_page_encrypted', '/inertia-page/encrypted')
             ->controller(InertiaController::class)
             ->defaults(['component' => 'About', '_encrypt_history' => true]);
+
+        // A page served by the `admin` handler (configured by InertiaHandlersTest).
+        $routes->add('admin_page', '/admin-page')
+            ->controller(InertiaController::class)
+            ->defaults(['component' => 'Dashboard', '_inertia' => 'admin']);
+        $routes->add('admin_example', '/admin-url')
+            ->controller('kernel::exampleAction')
+            ->defaults(['_inertia' => 'admin']);
+
+        // CSRF protection opted out per route, and a path for `csrf.except` (CsrfListenerTest).
+        $routes->add('example_csrf_exempt', '/example-url/csrf-exempt')
+            ->controller('kernel::exampleAction')
+            ->defaults(['_inertia_csrf' => false]);
+        $routes->add('webhook', '/webhooks/stripe')->controller('kernel::exampleAction');
 
         $routes->add('inertia_page_gone', '/inertia-page/gone')
             ->controller(InertiaController::class)

@@ -188,6 +188,56 @@ final readonly class InertiaConfig
     }
 
     /**
+     * Whether requests are CSRF-checked and sent the token cookie the Inertia client sends back.
+     */
+    public function isCsrfEnabled(): bool
+    {
+        return $this->config['csrf']['enabled'] ?? false;
+    }
+
+    /**
+     * The ID of the CSRF token in the cookie.
+     */
+    public function getCsrfTokenId(): string
+    {
+        return $this->config['csrf']['token_id'] ?? 'inertia';
+    }
+
+    /**
+     * The cookie the CSRF token is sent to the client in.
+     */
+    public function getCsrfCookieName(): string
+    {
+        return $this->config['csrf']['cookie_name'] ?? 'XSRF-TOKEN';
+    }
+
+    /**
+     * The request header the Inertia client sends the token back in.
+     */
+    public function getCsrfHeaderName(): string
+    {
+        return $this->config['csrf']['header_name'] ?? 'X-XSRF-TOKEN';
+    }
+
+    /**
+     * The request body field checked when the header is missing, or null for none.
+     */
+    public function getCsrfFieldName(): ?string
+    {
+        return \array_key_exists('csrf', $this->config) ? $this->config['csrf']['field_name'] : '_token';
+    }
+
+    /**
+     * Path regexes excluded from CSRF protection.
+     *
+     * @return list<string>
+     */
+    public function getCsrfExcept(): array
+    {
+        return $this->config['csrf']['except'] ?? [];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     public function toArray(): array

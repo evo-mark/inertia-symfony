@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace EvoMark\InertiaSymfonyBundle\Controller;
 
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -23,9 +23,9 @@ use Symfony\Component\HttpFoundation\Response;
 final class InertiaController
 {
     /**
-     * @param InertiaInterface $inertia renders the page
+     * @param InertiaHandlers $handlers provide the route's handler, which renders the page
      */
-    public function __construct(private InertiaInterface $inertia)
+    public function __construct(private InertiaHandlers $handlers)
     {
     }
 
@@ -50,7 +50,7 @@ final class InertiaController
         int $statusCode = Response::HTTP_OK,
         array $headers = [],
     ): Response {
-        $response = $this->inertia->render($component, $props, $viewData)
+        $response = $this->handlers->forRequest($request)->inertia->render($component, $props, $viewData)
             ->toResponse($request)
             ->setStatusCode($statusCode);
 

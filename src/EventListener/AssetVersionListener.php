@@ -2,7 +2,7 @@
 
 namespace EvoMark\InertiaSymfonyBundle\EventListener;
 
-use EvoMark\InertiaSymfonyBundle\Interfaces\InertiaInterface;
+use EvoMark\InertiaSymfonyBundle\Services\InertiaHandlers;
 use EvoMark\InertiaSymfonyBundle\Support\Header;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
@@ -17,9 +17,9 @@ use Symfony\Component\HttpKernel\Event\RequestEvent;
 class AssetVersionListener
 {
     /**
-     * @param InertiaInterface $inertia provides the current asset version
+     * @param InertiaHandlers $handlers provide the request's handler, whose asset version is current
      */
-    public function __construct(private InertiaInterface $inertia)
+    public function __construct(private InertiaHandlers $handlers)
     {
     }
 
@@ -30,7 +30,7 @@ class AssetVersionListener
     {
         $request = $event->getRequest();
 
-        $version = $this->inertia->getVersion();
+        $version = $this->handlers->forRequest($request)->inertia->getVersion();
 
         if (
             !$event->isMainRequest()
